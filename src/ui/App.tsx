@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_VIEW, evaluateView, moveKeyframe, normalizeView, removeKeyframe, updateKeyframe, upsertKeyframe, type Easing, type ViewState } from '../core/keyframes/keyframes';
-import { IDENTITY, type Mat3, type Vec3 } from '../core/math/mat3';
-import { newProject, parseProject, parseRig, RIG_STORAGE_KEY, storageKey, type Project } from '../core/project/project';
+import { DEG, IDENTITY, type Mat3, type Vec3 } from '../core/math/mat3';
+import { newProject, parseProject, parseRig, refinementKey, RIG_STORAGE_KEY, storageKey, type Project } from '../core/project/project';
+import { jitterAmount, refinementPath } from '../core/stabilize/refine';
+import { analyzeStability } from '../media/analyzeStability';
 import type { RigCalibration } from '../core/sphere/fisheye';
 import type { OutputMode, SceneInput } from '../core/sphere/scene';
 import { autoAlign, toGray, type GrayImage } from '../core/stitch/autoAlign';
@@ -13,7 +15,7 @@ import { ExportDialog } from './components/ExportDialog';
 import { Gizmo } from './components/Gizmo';
 import { HelpOverlay } from './components/HelpOverlay';
 import { Icon, type IconName } from './components/Icon';
-import { Inspector } from './components/Inspector';
+import { Inspector, type RefineState } from './components/Inspector';
 import { LanguagePicker } from './components/LanguagePicker';
 import { Segmented } from './components/Slider';
 import { EASINGS, Timeline, Transport, type Selection } from './components/Timeline';
@@ -51,10 +53,24 @@ export function App() {
 
   const project = history?.present;
   const keyframes = useMemo(() => project?.keyframes ?? [], [project]);
+  const [analysis, setAnalysis] = useState<{ progress: number; abort: AbortController }>();
+
+  // Image-based refinement, only while the settings it was measured with are unchanged.
+  const refinementState: RefineState = !project?.refinement ? 'none'
+    : project.refinement.basedOn === refinementKey(project.stabilization, project.rig) ? 'ready' : 'stale';
+  const refinement = useMemo(() => {
+    if (!project?.refinement || refinementState !== 'ready' || project.stabilization.imageSmoothing <= 0 || !video) return undefined;
+    return refinementPath(toVectors(project.refinement.residuals), project.stabilization.imageSmoothing * video.fps);
+  }, [project?.refinement, project?.stabilization.imageSmoothing, refinementState, video]);
+  const meanResidual = useMemo(() => {
+    const r = project?.refinement?.residuals;
+    if (!r?.length || !video) return undefined;
+    return jitterAmount(toVectors(r), 0.4 * video.fps) / DEG;
+  }, [project?.refinement, video]);
 
   // Refs read by the render loop and the keyboard handler, which must not re-subscribe.
-  const live = useRef({ project, manualView, video, mode });
-  live.current = { project, manualView, video, mode };
+  const live = useRef({ project, manualView, video, mode, refinement });
+  live.current = { project, manualView, video, mode, refinement };
 
   const viewAt = useCallback((time: number): ViewState => {
     const { project: p, manualView: manual } = live.current;
@@ -62,8 +78,8 @@ export function App() {
   }, []);
 
   const correctionAt = useCallback((frame: number): Mat3 => {
-    const { project: p, video: v } = live.current;
-    return v?.orientation && p ? v.orientation.correction(frame, p.stabilization) : IDENTITY;
+    const { project: p, video: v, refinement: r } = live.current;
+    return v?.orientation && p ? v.orientation.correction(frame, p.stabilization, r) : IDENTITY;
   }, []);
 
   const spinAt = useCallback((frame: number): Vec3 => {
@@ -259,6 +275,23 @@ export function App() {
 
   const speeds = useMemo(() => video?.orientation?.angularSpeeds(), [video]);
 
+  // ---- stability analysis (GPU, in a worker) ------------------------------------------
+  const runAnalysis = async () => {
+    if (!video || !project) return;
+    const abort = new AbortController();
+    setAnalysis({ progress: 0, abort });
+    const basedOn = refinementKey(project.stabilization, project.rig);
+    try {
+      const result = await analyzeStability(video, project.rig, project.stabilization, (progress) => setAnalysis({ progress, abort }), abort.signal);
+      edit((p) => ({ ...p, refinement: { residuals: result.residuals.flat(), basedOn } }));
+      if (import.meta.env.DEV) console.info(`[gimbalo] analysis: ${result.millisecondsPerFrame.toFixed(1)} ms/frame`);
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAnalysis(undefined);
+    }
+  };
+
   // ---- auto alignment ------------------------------------------------------------------
   const runAutoAlign = async () => {
     if (!videoEl || !project || !video) throw new Error(t('error.noFrame'));
@@ -347,6 +380,8 @@ export function App() {
           onView={(patch) => changeView((v) => ({ ...v, ...patch }))}
           onPreset={(preset) => changeView((v) => applyPreset(v, preset))}
           onStabilization={(patch, group) => edit((p) => ({ ...p, stabilization: { ...p.stabilization, ...patch } }), `stab-${group}`)}
+          refine={{ state: refinementState, progress: analysis?.progress, meanResidual }}
+          onAnalyse={runAnalysis} onCancelAnalysis={() => analysis?.abort.abort()}
           onRig={setRig} lensesOpen={lensesOpen} onLensesOpen={setLensesOpen} onAutoAlign={runAutoAlign} projectTools={projectTools} />
       </main>
 
@@ -373,6 +408,7 @@ export function App() {
       </footer>
 
       {exportOpen && <ExportDialog video={video} keyframes={keyframes} currentView={viewAt(clock.get().time)} rig={project.rig} correctionAt={correctionAt} spinAt={spinAt} onClose={() => setExportOpen(false)} />}
+      {error && <div className="toast" role="alert" onClick={() => setError(undefined)}>{error}</div>}
       {helpOpen && <HelpOverlay keys={keyLabels} onClose={() => setHelpOpen(false)} />}
     </div>
   );
@@ -415,6 +451,12 @@ function loadProject(video: { name: string; size: number }): Project {
     if (savedRig) rig = parseRig(JSON.parse(savedRig));
   } catch { /* ignore */ }
   return newProject(video, rig);
+}
+
+function toVectors(flat: readonly number[]): Vec3[] {
+  const out: Vec3[] = [];
+  for (let i = 0; i + 2 < flat.length; i += 3) out.push([flat[i]!, flat[i + 1]!, flat[i + 2]!]);
+  return out;
 }
 
 function seekAndWait(video: HTMLVideoElement, time: number): Promise<void> {

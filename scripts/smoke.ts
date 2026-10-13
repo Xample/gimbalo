@@ -8,7 +8,7 @@ import { chromium } from 'playwright-core';
 const [video, out, ...actions] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 860 }, locale: process.env.LOCALE ?? 'fr-FR' });
-page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(`[${m.type()}]`, m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning' || m.text().startsWith('[gimbalo]')) console.log(`[${m.type()}]`, m.text()); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 const started = Date.now();
 await page.goto(`http://localhost:5190/?src=/@fs${video}`);
@@ -20,6 +20,7 @@ for (const action of actions) {
   const kind = i < 0 ? action : action.slice(0, i), arg = i < 0 ? '' : action.slice(i + 1);
   if (kind === 'key') await page.keyboard.press(arg!);
   if (kind === 'wait') await page.waitForTimeout(Number(arg));
+  if (kind === 'waitfor') { const t0 = Date.now(); await page.waitForSelector(arg!, { timeout: 600_000 }); console.log('waited', Date.now() - t0, 'ms for', arg); }
   if (kind === 'click') await page.click(arg!);
   if (kind === 'drag-out') {
     // press in the viewer, release far outside it, then move: the view must not follow anymore

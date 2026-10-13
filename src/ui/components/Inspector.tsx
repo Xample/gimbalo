@@ -8,7 +8,12 @@ import { PRESETS } from '../logic/viewControls';
 import { Icon, type IconName } from './Icon';
 import { Segmented, Slider } from './Slider';
 
+export type RefineState = 'none' | 'stale' | 'ready';
+
 interface InspectorProps {
+  refine: { state: RefineState; progress?: number; meanResidual?: number };
+  onAnalyse: () => void;
+  onCancelAnalysis: () => void;
   view: ViewState;
   onView: (patch: Partial<ViewState>) => void;
   onPreset: (preset: keyof typeof PRESETS) => void;
@@ -49,7 +54,7 @@ export function Inspector(p: InspectorProps) {
             <Segmented value={p.stabilization.mode} onChange={(mode: StabilizationMode) => p.onStabilization({ mode }, 'mode')} options={[
               { value: 'off', label: t('stab.off'), icon: 'levelOff', title: t('stab.offTitle') },
               { value: 'horizon', label: t('stab.horizon'), icon: 'sunset', title: t('stab.horizonTitle') },
-              { value: 'full', label: t('stab.full'), icon: 'anchor', title: t('stab.fullTitle') },
+              { value: 'full', label: t('stab.full'), icon: 'compass', title: t('stab.fullTitle') },
             ]} />
             {p.stabilization.mode === 'horizon' && (
               <Slider label={t('stab.smoothing')} value={p.stabilization.headingSmoothing} min={0} max={5} step={0.1} unit=" s" defaultValue={1}
@@ -61,6 +66,7 @@ export function Inspector(p: InspectorProps) {
                   onChange={(v) => p.onStabilization({ frameOffset: v }, 'offset')} />
                 <Slider label={t('stab.rollingShutter')} value={p.stabilization.rollingShutter} min={0} max={2} step={0.05} unit={` ${t('unit.frames')}`} digits={2} defaultValue={DEFAULT_STABILIZATION.rollingShutter}
                   onChange={(v) => p.onStabilization({ rollingShutter: v }, 'rs')} />
+                <Refine {...p} />
               </>
             )}
           </>
@@ -75,6 +81,32 @@ export function Inspector(p: InspectorProps) {
 
       <Section title={t('section.project')} icon="file">{p.project}</Section>
     </aside>
+  );
+}
+
+/** Image-based refinement: run the GPU analysis, then choose how smooth the result is. */
+function Refine({ refine, onAnalyse, onCancelAnalysis, stabilization, onStabilization }: InspectorProps) {
+  const t = useT();
+  const running = refine.progress !== undefined;
+  return (
+    <div className="refine">
+      <div className="refine-head">
+        <span>{t('refine.title')}</span>
+        {running
+          ? <button className="danger" onClick={onCancelAnalysis}><Icon name="clear" />{t('action.cancel')}</button>
+          : <button className={refine.state === 'ready' ? '' : 'primary'} onClick={onAnalyse} title={t('refine.help')}><Icon name="wand" />{refine.state === 'none' ? t('refine.analyse') : t('refine.again')}</button>}
+      </div>
+      {running && <div className="progress"><div className="bar"><div style={{ width: `${refine.progress! * 100}%` }} /></div><span>{Math.round(refine.progress! * 100)} %</span></div>}
+      {!running && refine.state === 'none' && <p className="dim small">{t('refine.help')}</p>}
+      {!running && refine.state === 'stale' && <p className="dim small warn-text">{t('refine.stale')}</p>}
+      {!running && refine.state === 'ready' && (
+        <>
+          <Slider label={t('refine.smoothing')} value={stabilization.imageSmoothing} min={0} max={2} step={0.05} unit=" s" digits={2}
+            defaultValue={DEFAULT_STABILIZATION.imageSmoothing} onChange={(v) => onStabilization({ imageSmoothing: v }, 'image')} />
+          {refine.meanResidual !== undefined && <p className="dim small">{t('refine.result', { value: refine.meanResidual.toFixed(2) })}</p>}
+        </>
+      )}
+    </div>
   );
 }
 

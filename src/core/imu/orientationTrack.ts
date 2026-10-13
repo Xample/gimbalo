@@ -1,5 +1,5 @@
 import { clamp, unwrapDegrees } from '../math/angles';
-import { chain, DEG, IDENTITY, logRotation, multiply, orthonormalize, rotationZ, slerpRotation, transpose, type Mat3, type Vec3 } from '../math/mat3';
+import { chain, DEG, expRotation, IDENTITY, logRotation, multiply, orthonormalize, rotationZ, slerpRotation, transpose, type Mat3, type Vec3 } from '../math/mat3';
 
 /**
  * How the camera's matrices map to our camera frame (+X lens A, +Y left, +Z up).
@@ -30,10 +30,12 @@ export interface StabilizationSettings {
    * by turning each row by the rotation that happened in the meantime (0 = off).
    */
   rollingShutter: number;
+  /** Image-based refinement: Gaussian σ (seconds) of the path the image is pulled onto; 0 = off. */
+  imageSmoothing: number;
 }
 
 /** Defaults measured with scripts/residual-jitter.ts on Mi Sphere footage. */
-export const DEFAULT_STABILIZATION: StabilizationSettings = { mode: 'horizon', headingSmoothing: 1, frameOffset: -0.1, rollingShutter: 1 };
+export const DEFAULT_STABILIZATION: StabilizationSettings = { mode: 'horizon', headingSmoothing: 1, frameOffset: -0.1, rollingShutter: 1, imageSmoothing: 0.4 };
 
 /** Sensor orientation for every frame, with the derived quantities the player needs. */
 export class OrientationTrack {
@@ -74,13 +76,17 @@ export class OrientationTrack {
   /**
    * Rotation taking a ray of the stabilized reference frame to the camera frame.
    * The view is built on top of it: rayInCamera = correction · viewRotation · rayInView.
+   * `refinement` (per video frame, from the image analysis) nudges the world frame onto a
+   * smoothed path; see core/stabilize/refine.ts.
    */
-  correction(frame: number, settings: StabilizationSettings): Mat3 {
+  correction(frame: number, settings: StabilizationSettings, refinement?: readonly Vec3[]): Mat3 {
     if (settings.mode === 'off' || this.length === 0) return IDENTITY;
     const position = frame + settings.frameOffset;
     const cameraFromWorld = transpose(this.orientationAt(position));
     const heading = settings.mode === 'full' ? this.headings[0]! : this.headingAt(this.smoothedHeadings(settings.headingSmoothing), position);
-    return multiply(cameraFromWorld, rotationZ(heading * DEG));
+    const nudge = refinement && refinement.length > 0 ? interpolateVector(refinement, frame) : undefined;
+    // the nudge lives in the stabilized reference frame (where it was measured), hence last
+    return nudge ? chain(cameraFromWorld, rotationZ(heading * DEG), expRotation(nudge)) : multiply(cameraFromWorld, rotationZ(heading * DEG));
   }
 
   /**
@@ -125,6 +131,13 @@ function computeHeadings(matrices: readonly Mat3[]): number[] {
     if (Math.hypot(x, y) > 0.15) previous = Math.atan2(y, x) / DEG;
     return previous;
   });
+}
+
+function interpolateVector(values: readonly Vec3[], position: number): Vec3 {
+  const p = clamp(position, 0, values.length - 1);
+  const i = Math.floor(p), f = p - i;
+  const a = values[i]!, b = values[Math.min(i + 1, values.length - 1)]!;
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 }
 
 /** Angle (radians) of a rotation matrix. */

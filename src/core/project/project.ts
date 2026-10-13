@@ -9,6 +9,24 @@ export interface Project {
   keyframes: Keyframe[];
   stabilization: StabilizationSettings;
   rig: RigCalibration;
+  /** Result of the image analysis (see core/stabilize/refine.ts), if it was run. */
+  refinement?: Refinement;
+}
+
+export interface Refinement {
+  /** Residual rotation vectors between consecutive frames, flattened (x, y, z, x, y, z…), radians. */
+  residuals: number[];
+  /** {@link refinementKey} of the settings the analysis was made with. */
+  basedOn: string;
+}
+
+/**
+ * The analysis is measured in the stabilized frame, so it only applies while the settings that
+ * define that frame are unchanged.
+ */
+export function refinementKey(stabilization: StabilizationSettings, rig: RigCalibration): string {
+  const { mode, frameOffset, rollingShutter, headingSmoothing } = stabilization;
+  return JSON.stringify({ mode, frameOffset, rollingShutter, headingSmoothing: mode === 'horizon' ? headingSmoothing : 0, rig });
 }
 
 export function newProject(video: { name: string; size: number }, rig: RigCalibration = DEFAULT_RIG): Project {
@@ -36,7 +54,15 @@ export function parseProject(json: unknown): Project {
     keyframes: asArray(o.keyframes, 'keyframes').map(parseKeyframe),
     stabilization: parseStabilization(o.stabilization),
     rig: parseRig(o.rig),
+    refinement: parseRefinement(o.refinement),
   };
+}
+
+function parseRefinement(value: unknown): Refinement | undefined {
+  if (value === undefined) return undefined;
+  const r = asRecord(value, 'refinement');
+  const residuals = asArray(r.residuals, 'refinement.residuals').map((v) => asNumber(v, 'refinement.residuals[]'));
+  return { residuals, basedOn: asString(r.basedOn, 'refinement.basedOn') };
 }
 
 const EASINGS: readonly Easing[] = ['smooth', 'linear', 'ease', 'hold'];
@@ -65,6 +91,7 @@ function parseStabilization(value: unknown): StabilizationSettings {
     headingSmoothing: optionalNumber(s.headingSmoothing, DEFAULT_STABILIZATION.headingSmoothing),
     frameOffset: optionalNumber(s.frameOffset, DEFAULT_STABILIZATION.frameOffset),
     rollingShutter: optionalNumber(s.rollingShutter, DEFAULT_STABILIZATION.rollingShutter),
+    imageSmoothing: optionalNumber(s.imageSmoothing, DEFAULT_STABILIZATION.imageSmoothing),
   };
 }
 

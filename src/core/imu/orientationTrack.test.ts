@@ -3,7 +3,7 @@ import { apply, expRotation, fromYawPitchRoll, IDENTITY, multiply, nearlyEqual, 
 import { gaussianSmooth, OrientationTrack, rotationAngle } from './orientationTrack';
 
 const plain = { transpose: false, axes: IDENTITY };
-const settings = (mode: 'off' | 'horizon' | 'full', headingSmoothing = 0) => ({ mode, headingSmoothing, frameOffset: 0, rollingShutter: 0 });
+const settings = (mode: 'off' | 'horizon' | 'full', headingSmoothing = 0) => ({ mode, headingSmoothing, frameOffset: 0, rollingShutter: 0, imageSmoothing: 0 });
 
 describe('OrientationTrack', () => {
   it('applies the axis convention', () => {
@@ -67,7 +67,7 @@ describe('gaussianSmooth', () => {
 
 describe('rolling shutter', () => {
   const turning = (degPerFrame: number, n = 10) => Array.from({ length: n }, (_, i) => rotationZ((i * degPerFrame * Math.PI) / 180));
-  const on = { mode: 'full' as const, headingSmoothing: 0, frameOffset: 0, rollingShutter: 1 };
+  const on = { mode: 'full' as const, headingSmoothing: 0, frameOffset: 0, rollingShutter: 1, imageSmoothing: 0 };
 
   it('spin is the rotation per frame, scaled by the readout time, in camera coordinates', () => {
     const track = new OrientationTrack(turning(2), 30, plain);
