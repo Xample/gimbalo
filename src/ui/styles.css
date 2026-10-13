@@ -202,3 +202,8 @@ input[type=range] { width: 100%; accent-color: var(--acc); height: 14px; margin:
 .drop-overlay > div { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 34px 48px; border: 2px dashed var(--acc); border-radius: 14px; color: var(--acc); background: #14161ae6; }
 .drop-overlay b { font-size: 15px; color: var(--fg); font-weight: 600; }
 .drop-overlay span { color: var(--dim); font-size: 12px; }
+
+.drop-links { display: flex; justify-content: center; gap: 18px; margin-top: 26px; font-size: 12px; }
+.drop-links a { display: inline-flex; align-items: center; gap: 5px; color: var(--dim); text-decoration: none; }
+.drop-links a:hover { color: var(--fg); }
+.drop-links .donate-link:hover { color: var(--bad); }

@@ -2,6 +2,9 @@
   "name": "gimbalo",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
+  "homepage": "https://xample.github.io/gimbalo/",
+  "repository": "github:Xample/gimbalo",
   "description": "Free in-browser player and editor for Xiaomi Mi Sphere Camera 4K 360° videos: gyro levelling, keyframed reframing, little planet and export.",
   "type": "module",
   "scripts": {

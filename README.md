@@ -6,9 +6,13 @@ Gimbalo reads the gyroscope data the camera stores in every video, levels the ho
 you frame the shot with keyframes, and exports a regular video, a stabilized 360° video or a
 little planet. Your files never leave your computer: everything runs locally in the browser.
 
-👉 **Open the app:** https://&lt;user&gt;.github.io/gimbalo/ *(link set when published)*
+### 👉 [Open Gimbalo](https://xample.github.io/gimbalo/) — no install, no upload, free
 
-![Gimbalo](docs/screenshot.png)
+Works in Chrome or Edge on a computer. Drop a `VID_…AA.MP4` file from your camera and go.
+
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.com/donate?business=flavien.volken%40gmail.com&currency_code=CHF&item_name=Gimbalo)
+
+![Gimbalo: little planet of a funfair, keyframe timeline and levelling settings](docs/screenshot.jpg)
 
 ## Why
 
@@ -74,8 +78,13 @@ Code layout:
 Gimbalo est un lecteur et éditeur gratuit pour les vidéos 360° de la **Xiaomi Mi Sphere Camera 4K**.
 Il redresse l’horizon grâce au gyroscope enregistré par la caméra, permet de cadrer avec des clés
 animées et exporte en vidéo normale, en 360° stabilisée ou en petite planète, le tout dans le
-navigateur, sans envoyer vos fichiers nulle part.
+navigateur, sans envoyer vos fichiers nulle part. **[Ouvrir Gimbalo](https://xample.github.io/gimbalo/)**
+
+## Support
+
+Gimbalo is free and open source. If it saved your Mi Sphere footage, you can
+[buy me a coffee via PayPal](https://www.paypal.com/donate?business=flavien.volken%40gmail.com&currency_code=CHF&item_name=Gimbalo) ☕ — thank you!
 
 ## License
 
-MIT
+[MIT](LICENSE) © Flavien Volken

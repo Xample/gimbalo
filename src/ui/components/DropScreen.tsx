@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useT } from '../i18n/i18n';
 import { Icon } from './Icon';
 import { LanguagePicker } from './LanguagePicker';
+import { DONATE_URL, REPOSITORY_URL } from '../links';
 
 interface DropScreenProps {
   busy: boolean;
@@ -38,6 +39,10 @@ export function DropScreen({ busy, error, onFile }: DropScreenProps) {
         <ul className="promises">
           {promises.map(([title, text]) => <li key={title}><b>{t(title)}</b> — {t(text)}</li>)}
         </ul>
+        <footer className="drop-links">
+          {DONATE_URL && <a href={DONATE_URL} target="_blank" rel="noreferrer" className="donate-link"><Icon name="heart" />{t('top.donate')}</a>}
+          {REPOSITORY_URL && <a href={REPOSITORY_URL} target="_blank" rel="noreferrer"><Icon name="code" />{t('top.source')}</a>}
+        </footer>
         <input ref={input} type="file" accept="video/mp4,.mp4,.MP4" hidden onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) onFile(file);
