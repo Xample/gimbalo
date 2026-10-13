@@ -6,6 +6,7 @@ export const ko: Messages = {
   'drop.open': '영상 열기',
   'drop.opening': '여는 중…',
   'drop.or': '또는 {file} 파일을 여기에 끌어다 놓으세요',
+  'drop.sample': '샘플 영상으로 체험하기 (6 MB)',
   'drop.overlay': '놓으면 이 영상을 엽니다. 현재 영상:',
   'drop.level': '수평 보정',
   'drop.levelText': '카메라가 기록한 자이로스코프 데이터 사용',

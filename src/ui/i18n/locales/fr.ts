@@ -6,6 +6,7 @@ export const fr: Messages = {
   'drop.open': 'Ouvrir une vidéo',
   'drop.opening': 'Ouverture…',
   'drop.or': 'ou glissez ici un fichier {file}',
+  'drop.sample': 'Essayer avec une vidéo d’exemple (6 Mo)',
   'drop.overlay': 'Déposez pour ouvrir cette vidéo à la place de',
   'drop.level': 'Redressement',
   'drop.levelText': 'grâce au gyroscope enregistré par la caméra',

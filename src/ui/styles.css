@@ -207,3 +207,5 @@ input[type=range] { width: 100%; accent-color: var(--acc); height: 14px; margin:
 .drop-links a { display: inline-flex; align-items: center; gap: 5px; color: var(--dim); text-decoration: none; }
 .drop-links a:hover { color: var(--fg); }
 .drop-links .donate-link:hover { color: var(--bad); }
+
+.drop .sample { margin-top: 2px; color: var(--acc); font-size: 12px; }

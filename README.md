@@ -8,7 +8,10 @@ little planet. Your files never leave your computer: everything runs locally in 
 
 ### 👉 [Open Gimbalo](https://xample.github.io/gimbalo/) — no install, no upload, free
 
-Works in Chrome or Edge on a computer. Drop a `VID_…AA.MP4` file from your camera and go.
+Works in Chrome or Edge on a computer. Drop a `VID_…AA.MP4` file from your camera and go —
+no camera at hand? Click **Try with a sample video**: a 10 s night clip
+([download](public/samples/VID_20181027_191658AA_sample.MP4)) cut with its gyroscope track intact by
+`scripts/make-sample.ts`.
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.com/donate?business=flavien.volken%40gmail.com&currency_code=CHF&item_name=Gimbalo)
 

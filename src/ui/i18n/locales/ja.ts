@@ -6,6 +6,7 @@ export const ja: Messages = {
   'drop.open': '動画を開く',
   'drop.opening': '開いています…',
   'drop.or': 'または {file} ファイルをここにドロップ',
+  'drop.sample': 'サンプル動画で試す（6 MB）',
   'drop.overlay': 'ドロップするとこの動画を開きます。現在の動画：',
   'drop.level': '水平補正',
   'drop.levelText': 'カメラが記録したジャイロデータを使用',

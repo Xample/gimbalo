@@ -5,6 +5,7 @@ export const en = {
   'drop.open': 'Open a video',
   'drop.opening': 'Opening…',
   'drop.or': 'or drop a {file} file here',
+  'drop.sample': 'Try with a sample video (6 MB)',
   'drop.overlay': 'Drop to open this video instead of',
   'drop.level': 'Levelling',
   'drop.levelText': 'from the gyroscope recorded by the camera',

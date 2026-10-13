@@ -6,6 +6,7 @@ export const zh: Messages = {
   'drop.open': '打开视频',
   'drop.opening': '正在打开…',
   'drop.or': '或将 {file} 文件拖到这里',
+  'drop.sample': '用示例视频试用（6 MB）',
   'drop.overlay': '松开即可打开此视频，替换',
   'drop.level': '水平校正',
   'drop.levelText': '利用相机记录的陀螺仪数据',
