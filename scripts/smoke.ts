@@ -44,7 +44,11 @@ for (const action of actions) {
     });
     const t0 = Date.now();
     await page.click('.dialog .actions .primary');
+    const seen: string[] = [];
+    const poll = setInterval(async () => { seen.push(await page.locator('.dialog .progress span').innerText().catch(() => '—')); }, 250);
     await page.waitForSelector('.dialog .status', { timeout: 600_000 });
+    clearInterval(poll);
+    console.log('progress samples:', seen.map((s) => s.split(' ')[0]).join(' '));
     console.log('status:', await page.innerText('.dialog .status'), 'in', Date.now() - t0, 'ms');
     const bytes = await page.evaluate(async () => {
       const file = await (await (await navigator.storage.getDirectory()).getFileHandle('export.mp4')).getFile();
@@ -52,6 +56,20 @@ for (const action of actions) {
     });
     const { writeFileSync } = await import('node:fs');
     writeFileSync(arg!, new Uint8Array(bytes));
+  }
+  if (kind === 'progress-export') {
+    // starts an export (download path) and samples the progress bar while it runs
+    await page.evaluate(() => { delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
+    const pending = page.waitForEvent('download', { timeout: 600_000 });
+    await page.click('.dialog .actions .primary');
+    const seen: string[] = [];
+    const poll = setInterval(async () => {
+      const text = await page.locator('.dialog .progress span').innerText().catch(() => '—');
+      seen.push(text);
+    }, 150);
+    await pending;
+    clearInterval(poll);
+    console.log('progress samples:', seen.join(' | '));
   }
   if (kind === 'download') {
     // arg = output path; the export button must be clicked by the next action
