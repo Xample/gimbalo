@@ -32,3 +32,15 @@ describe('scene', () => {
     expect(tilted.mode).toBe(1);
   });
 });
+
+describe('rolling shutter in the scene', () => {
+  it('without spin nothing changes; with spin, rays below the middle row move', () => {
+    const still = traceScene(input(), 0, -0.5);
+    expect(traceScene(input({ spin: [0, 0, 0] }), 0, -0.5)).toEqual(still);
+    const moved = traceScene(input({ spin: [0, 0, 0.05] }), 0, -0.5);
+    expect(moved.a.u).not.toBeCloseTo(still.a.u, 4);
+    // the middle row is the reference time: unaffected
+    const middle = traceScene(input({ spin: [0, 0, 0.05] }), 0, 0);
+    expect(middle.a.u).toBeCloseTo(traceScene(input(), 0, 0).a.u, 9);
+  });
+});

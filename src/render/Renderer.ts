@@ -22,7 +22,7 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const names = ['uSource', 'uMode', 'uCameraFromView', 'uLensFromCamera', 'uLens', 'uBlend', 'uHalfWidth', 'uDistortion', 'uAspect', 'uShowGuides'];
+    const names = ['uSource', 'uMode', 'uCameraFromView', 'uLensFromCamera', 'uLens', 'uBlend', 'uSpin', 'uHalfWidth', 'uDistortion', 'uAspect', 'uShowGuides'];
     this.locations = Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(this.program, n)]));
   }
 
@@ -53,6 +53,7 @@ export class Renderer {
     gl.uniformMatrix3fv(l.uLensFromCamera!, true, [...u.lensFromCamera[0], ...u.lensFromCamera[1]]);
     gl.uniform4fv(l.uLens!, [...u.lenses[0], ...u.lenses[1]]);
     gl.uniform1f(l.uBlend!, u.blend);
+    gl.uniform3fv(l.uSpin!, u.spin as unknown as number[]);
     gl.uniform1f(l.uHalfWidth!, u.halfWidth);
     gl.uniform1f(l.uDistortion!, u.distortion);
     gl.uniform1f(l.uAspect!, u.aspect);

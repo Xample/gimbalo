@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { evaluateView, LITTLE_PLANET_VIEW, type Keyframe, type ViewState } from '../../core/keyframes/keyframes';
-import type { Mat3 } from '../../core/math/mat3';
+import type { Mat3, Vec3 } from '../../core/math/mat3';
 import type { RigCalibration } from '../../core/sphere/fisheye';
 import { canExport, ExportCancelled, runExport, type ExportDestination } from '../../media/exporter';
 import type { OpenedVideo } from '../../media/openVideo';
@@ -27,10 +27,11 @@ interface ExportDialogProps {
   currentView: ViewState;
   rig: RigCalibration;
   correctionAt: (frame: number) => Mat3;
+  spinAt: (frame: number) => Vec3;
   onClose: () => void;
 }
 
-export function ExportDialog({ video, keyframes, currentView, rig, correctionAt, onClose }: ExportDialogProps) {
+export function ExportDialog({ video, keyframes, currentView, rig, correctionAt, spinAt, onClose }: ExportDialogProps) {
   const t = useT();
   const [kind, setKind] = useState<Kind>('animated');
   const [sizeIndex, setSizeIndex] = useState(DEFAULT_SIZE.animated);
@@ -84,7 +85,7 @@ export function ExportDialog({ video, keyframes, currentView, rig, correctionAt,
     try {
       await runExport({
         file: video.file, mode: kind === 'equirectangular' ? 'equirectangular' : 'view', width, height, bitrate, start, end,
-        includeAudio: audio, rig, viewAt, correctionAt, fps: video.fps, signal: abort.current.signal,
+        includeAudio: audio, rig, viewAt, correctionAt, spinAt, fps: video.fps, signal: abort.current.signal,
         onProgress: (done) => setProgress((p) => (p ? { ...p, done } : p)),
       }, destination);
       setMessage(t('export.done', { file: fileName }));

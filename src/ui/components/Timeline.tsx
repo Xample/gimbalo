@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Easing, Keyframe } from '../../core/keyframes/keyframes';
 import type { Thumbnail } from '../../media/thumbnails';
 import { useClock, type PlaybackClock } from '../clock';
 import { useT, type Translate } from '../i18n/i18n';
 import { trackDrag } from '../logic/pointer';
 import { formatTime, segments, snapToFrame, timeToX, xToTime } from '../logic/timelineMath';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { Segmented } from './Slider';
 
 export const EASINGS: readonly Easing[] = ['smooth', 'ease', 'linear', 'hold'];
@@ -130,19 +130,53 @@ function Activity({ speeds, title }: { speeds: readonly number[]; title: string 
 interface TransportProps {
   clock: PlaybackClock;
   duration: number;
+  fps: number;
+  keyframes: readonly Keyframe[];
   /** Easing being edited: the selected transition, or the one leaving the selected key. */
   easing?: Easing;
-  canDelete: boolean;
   viewEdited: boolean;
   hasKeyframes: boolean;
   keyHint: string;
   onTogglePlay: () => void;
   onStep: (frames: number) => void;
   onJumpKey: (direction: 1 | -1) => void;
-  onKeyframe: () => void;
-  onDelete: () => void;
+  /** Adds (or updates) a key at the playhead, or removes the one already there. */
+  onToggleKey: (existing: Keyframe | undefined) => void;
+  onClearKeys: () => void;
   onEasing: (easing: Easing) => void;
   onRevert: () => void;
+}
+
+/**
+ * One button, one icon for both actions: the diamond is filled when the playhead sits on a key
+ * (click removes it), hollow otherwise (click adds one). An edited view updates the key instead.
+ */
+function KeyToggle(p: TransportProps & { time: number }) {
+  const t = useT();
+  const existing = p.keyframes.find((k) => Math.abs(k.time - p.time) <= 0.5 / p.fps);
+  const removes = existing !== undefined && !p.viewEdited;
+  const title = removes ? t('transport.removeKeyTitle') : existing ? t('transport.updateKeyTitle') : t('transport.keyTitle');
+  return (
+    <button className={'key' + (existing ? ' on' : '') + (p.viewEdited ? ' pulse' : '')} onClick={() => p.onToggleKey(existing)} title={title}>
+      <Icon name="key" size={12} filled={existing !== undefined} />{removes ? t('transport.removeKey') : t('transport.key')}
+    </button>
+  );
+}
+
+/** Destructive action in two clicks: the button turns red and asks again for a few seconds. */
+function ConfirmButton({ icon, label, confirmLabel, onConfirm }: { icon: IconName; label: string; confirmLabel: string; onConfirm: () => void }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(false), 3500);
+    return () => clearTimeout(timer);
+  }, [armed]);
+  return (
+    <button className={'danger' + (armed ? ' armed' : '')} title={label} onBlur={() => setArmed(false)}
+      onClick={() => { if (armed) { setArmed(false); onConfirm(); } else setArmed(true); }}>
+      <Icon name={icon} />{armed ? confirmLabel : label}
+    </button>
+  );
 }
 
 export function Transport(p: TransportProps) {
@@ -157,7 +191,8 @@ export function Transport(p: TransportProps) {
       <button className="icon-only" onClick={() => p.onJumpKey(1)} title={t('transport.nextKey')} disabled={!p.hasKeyframes}><Icon name="nextKey" /></button>
       <span className="tc">{formatTime(time)} <i>/ {formatTime(p.duration)}</i></span>
       <span className="sep" />
-      <button className={'key' + (p.viewEdited ? ' pulse' : '')} onClick={p.onKeyframe} title={t('transport.keyTitle')}><Icon name="key" size={12} />{t('transport.key')}</button>
+      <KeyToggle {...p} time={time} />
+      {p.keyframes.length > 0 && <ConfirmButton icon="clear" label={t('transport.clearKeys')} confirmLabel={t('transport.clearConfirm', { count: p.keyframes.length })} onConfirm={p.onClearKeys} />}
       {p.viewEdited && p.hasKeyframes && <button onClick={p.onRevert} title={t('transport.revertTitle')}><Icon name="revert" />{t('transport.revert')}</button>}
       {p.easing && (
         <>
@@ -166,7 +201,6 @@ export function Transport(p: TransportProps) {
             options={EASINGS.map((e) => ({ value: e, label: easingLabel(t, e), icon: `easing-${e}` as const, title: t('easing.title', { name: easingLabel(t, e) }) }))} />
         </>
       )}
-      {p.canDelete && <button className="danger icon-only" onClick={p.onDelete} title={t('transport.deleteTitle')}><Icon name="trash" /></button>}
       <em className="hint">{p.keyHint}</em>
     </div>
   );

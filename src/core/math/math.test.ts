@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nearestEquivalent, unwrapDegrees, wrapDegrees } from './angles';
-import { apply, fromYawPitchRoll, IDENTITY, multiply, nearlyEqual, orthonormalize, rotationX, toYawPitchRoll, transpose } from './mat3';
+import { apply, expRotation, fromYawPitchRoll, IDENTITY, logRotation, multiply, nearlyEqual, orthonormalize, rotationX, slerpRotation, toYawPitchRoll, transpose } from './mat3';
 
 describe('angles', () => {
   it('wraps to (-180, 180]', () => {
@@ -45,5 +45,19 @@ describe('mat3', () => {
     const noisy = rotationX(0.3).map((v, i) => v + (i === 1 ? 0.02 : 0)) as unknown as typeof IDENTITY;
     const fixed = orthonormalize(noisy);
     expect(nearlyEqual(multiply(fixed, transpose(fixed)), IDENTITY, 1e-9)).toBe(true);
+  });
+});
+
+describe('rotation interpolation', () => {
+  it('log and exp are inverse', () => {
+    for (const r of [fromYawPitchRoll(10, 20, 30), fromYawPitchRoll(170, -60, 5), IDENTITY]) {
+      expect(nearlyEqual(expRotation(logRotation(r)), r, 1e-9)).toBe(true);
+    }
+  });
+
+  it('slerp goes halfway at constant speed', () => {
+    const half = slerpRotation(IDENTITY, rotationX(1), 0.5);
+    expect(nearlyEqual(half, rotationX(0.5), 1e-9)).toBe(true);
+    expect(nearlyEqual(slerpRotation(rotationX(0.2), rotationX(0.8), 0), rotationX(0.2), 1e-9)).toBe(true);
   });
 });

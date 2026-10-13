@@ -42,7 +42,7 @@ for (const [name, convention] of candidates) {
   const track = new OrientationTrack(meta.orientations, 30, convention);
   const sheet = new Uint8Array(OUT_W * OUT_H * frames.length * 3);
   frames.forEach((frame, f) => {
-    const correction: Mat3 = name === 'raw' ? IDENTITY : track.correction(frame, { mode: 'full', headingSmoothing: 0, frameOffset: 0 });
+    const correction: Mat3 = name === 'raw' ? IDENTITY : track.correction(frame, { mode: 'full', headingSmoothing: 0, frameOffset: 0, rollingShutter: 0 });
     const src = images[f]!;
     for (let y = 0; y < OUT_H; y++) for (let x = 0; x < OUT_W; x++) {
       const ray = apply(correction, equirectangularRay((x + 0.5) / OUT_W * 2 - 1, 1 - (y + 0.5) / OUT_H * 2));

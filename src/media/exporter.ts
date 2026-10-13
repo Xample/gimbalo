@@ -5,7 +5,7 @@ import {
 import { MoovTail } from '../core/export/moovTail';
 import { injectSphericalMetadata } from '../core/export/sphericalMetadata';
 import type { ViewState } from '../core/keyframes/keyframes';
-import type { Mat3 } from '../core/math/mat3';
+import type { Mat3, Vec3 } from '../core/math/mat3';
 import { listBoxes } from '../core/mp4/boxes';
 import type { RigCalibration } from '../core/sphere/fisheye';
 import { sceneUniforms, type OutputMode } from '../core/sphere/scene';
@@ -26,6 +26,8 @@ export interface ExportJob {
   viewAt: (time: number) => ViewState;
   /** Stabilization for a given frame index. */
   correctionAt: (frame: number) => Mat3;
+  /** Rolling-shutter compensation for a given frame index. */
+  spinAt?: (frame: number) => Vec3;
   fps: number;
   onProgress?: (done: number) => void;
   signal?: AbortSignal;
@@ -111,10 +113,12 @@ export async function runExport(job: ExportJob, destination: ExportDestination):
         renderer.setFrame(frame);
         frame.close();
         const time = sample.timestamp;
+        const index = Math.round(time * job.fps);
         renderer.render(sceneUniforms({
           mode: job.mode,
           view: job.viewAt(time),
-          correction: job.correctionAt(Math.round(time * job.fps)),
+          correction: job.correctionAt(index),
+          spin: job.spinAt?.(index),
           rig: job.rig,
           aspect,
         }));

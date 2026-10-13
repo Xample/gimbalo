@@ -91,3 +91,38 @@ export function orthonormalize(m: Mat3): Mat3 {
 export function nearlyEqual(a: Mat3, b: Mat3, epsilon = 1e-6): boolean {
   return a.every((value, i) => Math.abs(value - b[i]!) <= epsilon);
 }
+
+/** Rotation vector (axis × angle, radians) of a rotation matrix. */
+export function logRotation(m: Mat3): Vec3 {
+  const cos = Math.max(-1, Math.min(1, (m[0] + m[4] + m[8] - 1) / 2));
+  const angle = Math.acos(cos);
+  const v: Vec3 = [m[7] - m[5], m[2] - m[6], m[3] - m[1]];
+  if (angle < 1e-9) return [v[0] / 2, v[1] / 2, v[2] / 2];
+  if (Math.PI - angle < 1e-6) {
+    // 180°: axis from the diagonal
+    const x = Math.sqrt(Math.max(0, (m[0] + 1) / 2)), y = Math.sqrt(Math.max(0, (m[4] + 1) / 2)), z = Math.sqrt(Math.max(0, (m[8] + 1) / 2));
+    const axis = normalize([x, m[1] >= 0 ? y : -y, m[2] >= 0 ? z : -z]);
+    return [axis[0] * angle, axis[1] * angle, axis[2] * angle];
+  }
+  const k = angle / (2 * Math.sin(angle));
+  return [v[0] * k, v[1] * k, v[2] * k];
+}
+
+/** Rotation matrix of a rotation vector (Rodrigues). */
+export function expRotation(r: Vec3): Mat3 {
+  const angle = Math.hypot(r[0], r[1], r[2]);
+  if (angle < 1e-12) return [1, -r[2], r[1], r[2], 1, -r[0], -r[1], r[0], 1];
+  const [x, y, z] = [r[0] / angle, r[1] / angle, r[2] / angle];
+  const c = Math.cos(angle), s = Math.sin(angle), t = 1 - c;
+  return [
+    t * x * x + c, t * x * y - s * z, t * x * z + s * y,
+    t * x * y + s * z, t * y * y + c, t * y * z - s * x,
+    t * x * z - s * y, t * y * z + s * x, t * z * z + c,
+  ];
+}
+
+/** Constant-speed interpolation between two rotations (t = 0 → a, t = 1 → b). */
+export function slerpRotation(a: Mat3, b: Mat3, t: number): Mat3 {
+  const delta = logRotation(multiply(transpose(a), b));
+  return multiply(a, expRotation([delta[0] * t, delta[1] * t, delta[2] * t]));
+}

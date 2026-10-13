@@ -23,6 +23,7 @@ uniform mat3 uCameraFromView;
 uniform mat3 uLensFromCamera[2];
 uniform vec4 uLens[2];             // centerX, centerY, radius, half fov (rad)
 uniform float uBlend;              // degrees
+uniform vec3 uSpin;                // rolling shutter: camera rotation per frame height (rad), see OrientationTrack.spin
 uniform float uHalfWidth;
 uniform float uDistortion;
 uniform float uAspect;
@@ -60,6 +61,22 @@ vec4 projectToLens(vec3 ray, int i) {
   return vec4((float(i) + cell.x) * 0.5, cell.y, degrees(theta), inside ? 1.0 : 0.0);
 }
 
+// Rodrigues rotation of v by the rotation vector r.
+vec3 rotateBy(vec3 v, vec3 r) {
+  float angle = length(r);
+  if (angle < 1e-9) return v;
+  vec3 k = r / angle;
+  return v * cos(angle) + cross(k, v) * sin(angle) + k * dot(k, v) * (1.0 - cos(angle));
+}
+
+// Lens lookup with rolling-shutter compensation (see sampleRig in fisheye.ts).
+vec4 locate(vec3 cam, int i) {
+  vec4 first = projectToLens(uLensFromCamera[i] * cam, i);
+  if (dot(uSpin, uSpin) == 0.0) return first;
+  vec3 turned = rotateBy(cam, uSpin * (first.y - 0.5));
+  return projectToLens(uLensFromCamera[i] * turned, i);
+}
+
 float lensWeight(float theta) {
   if (uBlend <= 0.0) return theta <= 90.0 ? 1.0 : 0.0;
   float t = clamp((theta - (90.0 - uBlend)) / (2.0 * uBlend), 0.0, 1.0);
@@ -92,8 +109,8 @@ void main() {
 
   vec3 ray = uMode == 1 ? equirectangularRay(p) : perspectiveRay(p);
   vec3 cam = uCameraFromView * ray;
-  vec4 a = projectToLens(uLensFromCamera[0] * cam, 0);
-  vec4 b = projectToLens(uLensFromCamera[1] * cam, 1);
+  vec4 a = locate(cam, 0);
+  vec4 b = locate(cam, 1);
   float wa = a.w * lensWeight(a.z);
   float wb = b.w * lensWeight(b.z);
   float weightA = wa + wb > 0.0 ? wa / (wa + wb) : (a.z <= b.z ? 1.0 : 0.0);

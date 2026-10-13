@@ -22,9 +22,13 @@ const PATHS = {
   wide: 'M1.5 5c4-1.5 9-1.5 13 0v6c-4 1.5-9 1.5-13 0z',
   planet: 'M8 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM8 4V1.5M4.5 5.5 3 4M11.5 5.5 13 4',
   tunnel: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
-  levelOff: 'M2 11l12-6M3 3l10 10',
-  levelHorizon: 'M1.5 9.5h13M8 9.5V4M6 6l2-2 2 2',
-  levelFull: 'M8 2v12M2 8h12M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  spiritLevel: 'M1.5 5.5h13v5h-13zM8 6.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zM5.5 5.5v5M10.5 5.5v5',
+  levelOff: 'M2.5 7.5l9.5-3.5 1.5 4.5-9.5 3.5zM6.5 9.6l2.5-.9',
+  sunset: 'M1.5 11.5h13M4.5 11.5a3.5 3.5 0 0 1 7 0M8 4v1.5M3.2 6.3l1.1 1.1M12.8 6.3l-1.1 1.1M3 13.5h10',
+  anchor: 'M8 5v8.5M5.5 7h5M3 10a5 5 0 0 0 10 0M8 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
+  floppy: 'M3 2.5h8l2.5 2.5v8.5h-11zM5.5 2.5v3h4.5v-3M5 13.5v-4h6v4',
+  folderOpen: 'M2 12.5v-8h4l1.5 1.5H12.5v1.5M2 12.5l2-5h10.5l-2 5z',
+  file: 'M4 2h5l3 3v9H4zM9 2v3h3',
   wand: 'M3 13l7-7M9 3.5V2M12.5 7H14M11.5 4.5l1-1M10 6l1 1',
   reset: 'M12.5 9.5A4.5 4.5 0 1 1 11 5M12.5 2.5v3h-3',
   save: 'M8 2.5V10M5 7l3 3 3-3M3 12.5h10',
@@ -39,8 +43,7 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-export function Icon({ name, size = 14 }: { name: IconName; size?: number }) {
-  const filled = name === 'play' || name === 'key';
+export function Icon({ name, size = 14, filled = name === 'play' }: { name: IconName; size?: number; filled?: boolean }) {
   return (
     <svg className="icon" width={size} height={size} viewBox="0 0 16 16" aria-hidden
       fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">

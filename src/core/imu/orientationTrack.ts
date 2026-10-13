@@ -1,5 +1,5 @@
 import { clamp, unwrapDegrees } from '../math/angles';
-import { chain, DEG, IDENTITY, multiply, orthonormalize, rotationZ, transpose, type Mat3 } from '../math/mat3';
+import { chain, DEG, IDENTITY, logRotation, multiply, orthonormalize, rotationZ, slerpRotation, transpose, type Mat3, type Vec3 } from '../math/mat3';
 
 /**
  * How the camera's matrices map to our camera frame (+X lens A, +Y left, +Z up).
@@ -23,11 +23,17 @@ export interface StabilizationSettings {
   mode: StabilizationMode;
   /** In `horizon` mode, how slowly the view follows the camera heading (Gaussian σ, seconds). */
   headingSmoothing: number;
-  /** Shift between video frames and sensor samples, in frames. */
+  /** Shift between video frames and sensor samples, in frames (fractional values interpolate). */
   frameOffset: number;
+  /**
+   * Sensor readout time, in frames: rows lower in the image were captured later. Compensated
+   * by turning each row by the rotation that happened in the meantime (0 = off).
+   */
+  rollingShutter: number;
 }
 
-export const DEFAULT_STABILIZATION: StabilizationSettings = { mode: 'horizon', headingSmoothing: 1, frameOffset: 0 };
+/** Defaults measured with scripts/residual-jitter.ts on Mi Sphere footage. */
+export const DEFAULT_STABILIZATION: StabilizationSettings = { mode: 'horizon', headingSmoothing: 1, frameOffset: -0.1, rollingShutter: 1 };
 
 /** Sensor orientation for every frame, with the derived quantities the player needs. */
 export class OrientationTrack {
@@ -50,16 +56,45 @@ export class OrientationTrack {
     return clamp(Math.round(frame + frameOffset), 0, Math.max(0, this.length - 1));
   }
 
+  /** Orientation at a fractional sample position, interpolated at constant angular speed. */
+  orientationAt(position: number): Mat3 {
+    const p = clamp(position, 0, Math.max(0, this.length - 1));
+    const i = Math.floor(p), f = p - i;
+    const a = this.worldFromCamera[i]!;
+    const b = this.worldFromCamera[Math.min(i + 1, this.length - 1)]!;
+    return f < 1e-6 ? a : slerpRotation(a, b, f);
+  }
+
+  private headingAt(headings: readonly number[], position: number): number {
+    const p = clamp(position, 0, Math.max(0, this.length - 1));
+    const i = Math.floor(p), f = p - i;
+    return headings[i]! + (headings[Math.min(i + 1, this.length - 1)]! - headings[i]!) * f;
+  }
+
   /**
    * Rotation taking a ray of the stabilized reference frame to the camera frame.
    * The view is built on top of it: rayInCamera = correction · viewRotation · rayInView.
    */
   correction(frame: number, settings: StabilizationSettings): Mat3 {
     if (settings.mode === 'off' || this.length === 0) return IDENTITY;
-    const index = this.sampleIndex(frame, settings.frameOffset);
-    const cameraFromWorld = transpose(this.worldFromCamera[index]!);
-    const heading = settings.mode === 'full' ? this.headings[0]! : this.smoothedHeadings(settings.headingSmoothing)[index]!;
+    const position = frame + settings.frameOffset;
+    const cameraFromWorld = transpose(this.orientationAt(position));
+    const heading = settings.mode === 'full' ? this.headings[0]! : this.headingAt(this.smoothedHeadings(settings.headingSmoothing), position);
     return multiply(cameraFromWorld, rotationZ(heading * DEG));
+  }
+
+  /**
+   * Rotation vector (camera frame) the camera turns by while the sensor is read out: a row at
+   * height v (0 top, 1 bottom) is seen through expRotation(spin · (v − 0.5)) relative to the
+   * middle row.
+   */
+  spin(frame: number, settings: StabilizationSettings): Vec3 {
+    if (settings.mode === 'off' || settings.rollingShutter === 0 || this.length < 2) return [0, 0, 0];
+    const position = frame + settings.frameOffset;
+    const before = this.orientationAt(position - 0.5), after = this.orientationAt(position + 0.5);
+    // camera(t) → camera(t + 1 frame): cameraFromWorld(after) · worldFromCamera(before)
+    const perFrame = logRotation(multiply(transpose(after), before));
+    return [perFrame[0] * settings.rollingShutter, perFrame[1] * settings.rollingShutter, perFrame[2] * settings.rollingShutter];
   }
 
   smoothedHeadings(sigmaSeconds: number): readonly number[] {

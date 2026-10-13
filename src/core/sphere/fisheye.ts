@@ -1,5 +1,5 @@
 import { clamp } from '../math/angles';
-import { apply, DEG, fromYawPitchRoll, multiply, rotationZ, transpose, type Mat3, type Vec3 } from '../math/mat3';
+import { apply, DEG, expRotation, fromYawPitchRoll, multiply, rotationZ, transpose, type Mat3, type Vec3 } from '../math/mat3';
 
 /**
  * Dual-fisheye model of the Mi Sphere: two back-to-back lenses, each drawn in one square half
@@ -76,10 +76,21 @@ export interface RigSample {
   weightA: number;
 }
 
-/** Full stitching model for one ray in the camera frame (mirrors the fragment shader). */
-export function sampleRig(rayInCamera: Vec3, rig: RigCalibration, lensMatrices = rigMatrices(rig)): RigSample {
-  const a = projectToLens(apply(lensMatrices[0], rayInCamera), 0, rig.lenses[0]);
-  const b = projectToLens(apply(lensMatrices[1], rayInCamera), 1, rig.lenses[1]);
+/**
+ * Full stitching model for one ray in the camera frame (mirrors the fragment shader).
+ * `spin` compensates the rolling shutter: the ray is first located in the lens, then turned by
+ * the camera rotation between the middle row and the row it landed on, and located again.
+ */
+export function sampleRig(rayInCamera: Vec3, rig: RigCalibration, lensMatrices = rigMatrices(rig), spin?: Vec3): RigSample {
+  const locate = (index: 0 | 1) => {
+    const first = projectToLens(apply(lensMatrices[index], rayInCamera), index, rig.lenses[index]);
+    if (!spin || (spin[0] === 0 && spin[1] === 0 && spin[2] === 0)) return first;
+    const s = first.v - 0.5;
+    const turned = apply(expRotation([spin[0] * s, spin[1] * s, spin[2] * s]), rayInCamera);
+    return projectToLens(apply(lensMatrices[index], turned), index, rig.lenses[index]);
+  };
+  const a = locate(0);
+  const b = locate(1);
   const wa = a.visible ? lensWeight(a.theta, rig.blend) : 0;
   const wb = b.visible ? lensWeight(b.theta, rig.blend) : 0;
   const weightA = wa + wb > 0 ? wa / (wa + wb) : a.theta <= b.theta ? 1 : 0;

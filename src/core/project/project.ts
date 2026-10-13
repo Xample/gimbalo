@@ -64,6 +64,7 @@ function parseStabilization(value: unknown): StabilizationSettings {
     mode,
     headingSmoothing: optionalNumber(s.headingSmoothing, DEFAULT_STABILIZATION.headingSmoothing),
     frameOffset: optionalNumber(s.frameOffset, DEFAULT_STABILIZATION.frameOffset),
+    rollingShutter: optionalNumber(s.rollingShutter, DEFAULT_STABILIZATION.rollingShutter),
   };
 }
 

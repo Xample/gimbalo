@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { apply, fromYawPitchRoll, IDENTITY, nearlyEqual, rotationZ, transpose, type Mat3 } from '../math/mat3';
+import { apply, expRotation, fromYawPitchRoll, IDENTITY, multiply, nearlyEqual, rotationZ, transpose, type Mat3 } from '../math/mat3';
 import { gaussianSmooth, OrientationTrack, rotationAngle } from './orientationTrack';
 
 const plain = { transpose: false, axes: IDENTITY };
-const settings = (mode: 'off' | 'horizon' | 'full', headingSmoothing = 0) => ({ mode, headingSmoothing, frameOffset: 0 });
+const settings = (mode: 'off' | 'horizon' | 'full', headingSmoothing = 0) => ({ mode, headingSmoothing, frameOffset: 0, rollingShutter: 0 });
 
 describe('OrientationTrack', () => {
   it('applies the axis convention', () => {
@@ -62,5 +62,35 @@ describe('gaussianSmooth', () => {
     const step = gaussianSmooth([0, 0, 0, 10, 10, 10], 1);
     expect(step[2]!).toBeGreaterThan(0);
     expect(step[3]!).toBeLessThan(10);
+  });
+});
+
+describe('rolling shutter', () => {
+  const turning = (degPerFrame: number, n = 10) => Array.from({ length: n }, (_, i) => rotationZ((i * degPerFrame * Math.PI) / 180));
+  const on = { mode: 'full' as const, headingSmoothing: 0, frameOffset: 0, rollingShutter: 1 };
+
+  it('spin is the rotation per frame, scaled by the readout time, in camera coordinates', () => {
+    const track = new OrientationTrack(turning(2), 30, plain);
+    const spin = track.spin(4, { ...on, rollingShutter: 0.5 });
+    expect(spin[2] * 180 / Math.PI).toBeCloseTo(-1, 6); // the camera turns left: the world turns right in camera coordinates
+    expect(track.spin(4, { ...on, rollingShutter: 0 })).toEqual([0, 0, 0]);
+    expect(track.spin(4, { ...on, mode: 'off' })).toEqual([0, 0, 0]);
+  });
+
+  it('fractional offsets interpolate between samples', () => {
+    const track = new OrientationTrack(turning(2), 30, plain);
+    const half = track.correction(3, { ...on, frameOffset: 0.5 });
+    const expected = transpose(rotationZ((7 * Math.PI) / 180)); // sample 3.5 → 7°
+    expect(nearlyEqual(multiply(half, rotationZ(0)), multiply(expected, rotationZ(0)), 1e-9)).toBe(true);
+  });
+
+  it('turning a row by the spin matches the orientation at that row time', () => {
+    const track = new OrientationTrack(turning(3), 30, plain);
+    const ray = [0.6, 0.3, 0.74] as const;
+    const s = 0.4; // row offset from the middle, in frame heights
+    const exact = apply(track.correction(4 + s, { ...on, rollingShutter: 0 }), apply(transpose(track.correction(4, on)), ray));
+    const spin = track.spin(4, on);
+    const viaSpin = apply(expRotation([spin[0] * s, spin[1] * s, spin[2] * s]), ray);
+    viaSpin.forEach((v, i) => expect(v).toBeCloseTo(exact[i]!, 9));
   });
 });

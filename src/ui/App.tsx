@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_VIEW, evaluateView, moveKeyframe, normalizeView, removeKeyframe, updateKeyframe, upsertKeyframe, type Easing, type ViewState } from '../core/keyframes/keyframes';
-import { IDENTITY, type Mat3 } from '../core/math/mat3';
+import { IDENTITY, type Mat3, type Vec3 } from '../core/math/mat3';
 import { newProject, parseProject, parseRig, RIG_STORAGE_KEY, storageKey, type Project } from '../core/project/project';
 import type { RigCalibration } from '../core/sphere/fisheye';
 import type { OutputMode, SceneInput } from '../core/sphere/scene';
@@ -66,13 +66,15 @@ export function App() {
     return v?.orientation && p ? v.orientation.correction(frame, p.stabilization) : IDENTITY;
   }, []);
 
-  const sceneAt = useCallback((time: number, aspect: number): SceneInput => ({
-    mode: live.current.mode,
-    view: viewAt(time),
-    correction: correctionAt(Math.round(time * (live.current.video?.fps ?? 30))),
-    rig: live.current.project!.rig,
-    aspect,
-  }), [viewAt, correctionAt]);
+  const spinAt = useCallback((frame: number): Vec3 => {
+    const { project: p, video: v } = live.current;
+    return v?.orientation && p ? v.orientation.spin(frame, p.stabilization) : [0, 0, 0];
+  }, []);
+
+  const sceneAt = useCallback((time: number, aspect: number): SceneInput => {
+    const frame = Math.round(time * (live.current.video?.fps ?? 30));
+    return { mode: live.current.mode, view: viewAt(time), correction: correctionAt(frame), spin: spinAt(frame), rig: live.current.project!.rig, aspect };
+  }, [viewAt, correctionAt, spinAt]);
 
   // ---- project edits -------------------------------------------------------------------
   const edit = useCallback((change: (p: Project) => Project, group?: string) => {
@@ -187,10 +189,13 @@ export function App() {
   }, [clock, edit, viewAt]);
 
   const deleteKeyframe = useCallback(() => {
-    if (selection?.kind !== 'key') return;
-    edit((p) => ({ ...p, keyframes: removeKeyframe(p.keyframes, selection.id) }));
+    const v = live.current.video;
+    const underPlayhead = v && live.current.project?.keyframes.find((k) => Math.abs(k.time - clock.get().time) <= 0.5 / v.fps);
+    const id = selection?.kind === 'key' ? selection.id : underPlayhead?.id;
+    if (!id) return;
+    edit((p) => ({ ...p, keyframes: removeKeyframe(p.keyframes, id) }));
     setSelection(undefined);
-  }, [edit, selection]);
+  }, [edit, selection, clock]);
 
   // ---- keyboard ------------------------------------------------------------------------
   useEffect(() => {
@@ -290,8 +295,8 @@ export function App() {
 
   const projectTools = (
     <div className="project-tools">
-      <button onClick={() => downloadJson(project, `${video.file.name.replace(/\.[^.]+$/, '')}.gimbalo.json`)}><Icon name="save" />{t('project.save')}</button>
-      <label className="button"><Icon name="load" />{t('project.load')}<input type="file" accept="application/json,.json" hidden onChange={async (e) => {
+      <button onClick={() => downloadJson(project, `${video.file.name.replace(/\.[^.]+$/, '')}.gimbalo.json`)}><Icon name="floppy" />{t('project.save')}</button>
+      <label className="button"><Icon name="folderOpen" />{t('project.load')}<input type="file" accept="application/json,.json" hidden onChange={async (e) => {
         const file = e.target.files?.[0];
         e.target.value = '';
         if (!file) return;
@@ -302,7 +307,6 @@ export function App() {
           setError(err instanceof Error ? err.message : String(err));
         }
       }} /></label>
-      <button className="danger" disabled={!keyframes.length} onClick={() => edit((p) => ({ ...p, keyframes: [] }))}><Icon name="clear" />{t('project.clear')}</button>
       <p className="dim small">{t('project.autosave')}</p>
     </div>
   );
@@ -347,9 +351,16 @@ export function App() {
       </main>
 
       <footer className="timeline">
-        <Transport clock={clock} duration={video.duration} viewEdited={viewEdited} hasKeyframes={keyframes.length > 0}
-          easing={hasOutgoing ? easingOwner.easing : undefined} canDelete={selection?.kind === 'key'}
-          onTogglePlay={togglePlay} onStep={step} onJumpKey={jumpKey} onKeyframe={addKeyframe} onDelete={deleteKeyframe}
+        <Transport clock={clock} duration={video.duration} fps={video.fps} keyframes={keyframes} viewEdited={viewEdited} hasKeyframes={keyframes.length > 0}
+          easing={hasOutgoing ? easingOwner.easing : undefined}
+          onTogglePlay={togglePlay} onStep={step} onJumpKey={jumpKey}
+          onToggleKey={(existing) => {
+            if (existing && !viewEdited) {
+              edit((p) => ({ ...p, keyframes: removeKeyframe(p.keyframes, existing.id) }));
+              setSelection(undefined);
+            } else addKeyframe();
+          }}
+          onClearKeys={() => { edit((p) => ({ ...p, keyframes: [] })); setSelection(undefined); }}
           onRevert={() => setManualView(null)} onEasing={(easing) => easingOwner && setEasing(easingOwner.id, easing)}
           keyHint={t('transport.hint', { move: `${keyLabels.KeyW}${keyLabels.KeyA}${keyLabels.KeyS}${keyLabels.KeyD}`, roll: `${keyLabels.KeyQ}/${keyLabels.KeyE}` })} />
         <Timeline duration={video.duration} fps={video.fps} clock={clock} keyframes={keyframes} selection={selection}
@@ -361,7 +372,7 @@ export function App() {
           }} />
       </footer>
 
-      {exportOpen && <ExportDialog video={video} keyframes={keyframes} currentView={viewAt(clock.get().time)} rig={project.rig} correctionAt={correctionAt} onClose={() => setExportOpen(false)} />}
+      {exportOpen && <ExportDialog video={video} keyframes={keyframes} currentView={viewAt(clock.get().time)} rig={project.rig} correctionAt={correctionAt} spinAt={spinAt} onClose={() => setExportOpen(false)} />}
       {helpOpen && <HelpOverlay keys={keyLabels} onClose={() => setHelpOpen(false)} />}
     </div>
   );

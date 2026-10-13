@@ -44,14 +44,14 @@ const results: Array<{ name: string; score: number }> = [];
 if (process.env.OFFSETS) {
   const track = new OrientationTrack(meta.orientations, 30, MI_SPHERE_CONVENTION);
   for (let offset = -6; offset <= 6; offset++) {
-    const renders = frames.map((f, k) => render(images[k]!, track.correction(f, { mode: 'full', headingSmoothing: 0, frameOffset: offset })));
+    const renders = frames.map((f, k) => render(images[k]!, track.correction(f, { mode: 'full', headingSmoothing: 0, frameOffset: offset, rollingShutter: 0 })));
     console.log(offset, score(renders).toFixed(2));
   }
   process.exit(0);
 }
 for (const transpose of [false, true]) signedPermutations().forEach((axes, i) => {
   const track = new OrientationTrack(meta.orientations, 30, { transpose, axes });
-  const renders = frames.map((f, k) => render(images[k]!, track.correction(f, { mode: 'full', headingSmoothing: 0, frameOffset: 0 })));
+  const renders = frames.map((f, k) => render(images[k]!, track.correction(f, { mode: 'full', headingSmoothing: 0, frameOffset: 0, rollingShutter: 0 })));
   results.push({ name: `${transpose ? 'T' : 'N'} #${i} ${JSON.stringify(axes)}`, score: score(renders) });
 });
 

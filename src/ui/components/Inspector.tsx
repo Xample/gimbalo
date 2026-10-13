@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { StabilizationMode, StabilizationSettings } from '../../core/imu/orientationTrack';
+import { DEFAULT_STABILIZATION, type StabilizationMode, type StabilizationSettings } from '../../core/imu/orientationTrack';
 import { DEFAULT_VIEW, type ViewState } from '../../core/keyframes/keyframes';
 import { DEFAULT_LENS, DEFAULT_RIG, type LensCalibration, type RigCalibration } from '../../core/sphere/fisheye';
 import { maxFov } from '../../core/sphere/projection';
@@ -33,7 +33,7 @@ export function Inspector(p: InspectorProps) {
       <Section title={t('section.view')} icon="eye">
         <div className="presets">
           {(Object.keys(PRESETS) as Array<keyof typeof PRESETS>).map((k) => (
-            <button key={k} onClick={() => p.onPreset(k)}><Icon name={PRESET_ICONS[k]} />{t(`preset.${k}`)}</button>
+            <button key={k} onClick={() => p.onPreset(k)} title={t(`preset.${k}`)}><Icon name={PRESET_ICONS[k]} size={16} /><span>{t(`preset.${k}`)}</span></button>
           ))}
         </div>
         <Slider label={t('view.yaw')} value={p.view.yaw} min={-180} max={180} step={0.5} unit="°" digits={0} defaultValue={0} onChange={(v) => p.onView({ yaw: v })} />
@@ -43,21 +43,25 @@ export function Inspector(p: InspectorProps) {
         <Slider label={t('view.distortion')} value={p.view.distortion} min={0} max={1} step={0.01} digits={2} defaultValue={DEFAULT_VIEW.distortion} onChange={(v) => p.onView({ distortion: v })} />
       </Section>
 
-      <Section title={t('section.level')} icon="levelHorizon">
+      <Section title={t('section.level')} icon="spiritLevel">
         {p.hasGyro ? (
           <>
             <Segmented value={p.stabilization.mode} onChange={(mode: StabilizationMode) => p.onStabilization({ mode }, 'mode')} options={[
               { value: 'off', label: t('stab.off'), icon: 'levelOff', title: t('stab.offTitle') },
-              { value: 'horizon', label: t('stab.horizon'), icon: 'levelHorizon', title: t('stab.horizonTitle') },
-              { value: 'full', label: t('stab.full'), icon: 'levelFull', title: t('stab.fullTitle') },
+              { value: 'horizon', label: t('stab.horizon'), icon: 'sunset', title: t('stab.horizonTitle') },
+              { value: 'full', label: t('stab.full'), icon: 'anchor', title: t('stab.fullTitle') },
             ]} />
             {p.stabilization.mode === 'horizon' && (
               <Slider label={t('stab.smoothing')} value={p.stabilization.headingSmoothing} min={0} max={5} step={0.1} unit=" s" defaultValue={1}
                 onChange={(v) => p.onStabilization({ headingSmoothing: v }, 'smoothing')} />
             )}
             {p.stabilization.mode !== 'off' && (
-              <Slider label={t('stab.offset')} value={p.stabilization.frameOffset} min={-10} max={10} step={1} unit={` ${t('unit.frames')}`} digits={0} defaultValue={0}
-                onChange={(v) => p.onStabilization({ frameOffset: v }, 'offset')} />
+              <>
+                <Slider label={t('stab.offset')} value={p.stabilization.frameOffset} min={-3} max={3} step={0.05} unit={` ${t('unit.frames')}`} digits={2} defaultValue={DEFAULT_STABILIZATION.frameOffset}
+                  onChange={(v) => p.onStabilization({ frameOffset: v }, 'offset')} />
+                <Slider label={t('stab.rollingShutter')} value={p.stabilization.rollingShutter} min={0} max={2} step={0.05} unit={` ${t('unit.frames')}`} digits={2} defaultValue={DEFAULT_STABILIZATION.rollingShutter}
+                  onChange={(v) => p.onStabilization({ rollingShutter: v }, 'rs')} />
+              </>
             )}
           </>
         ) : (
@@ -69,7 +73,7 @@ export function Inspector(p: InspectorProps) {
         <LensEditor rig={p.rig} onRig={p.onRig} onAutoAlign={p.onAutoAlign} />
       </Section>
 
-      <Section title={t('section.project')} icon="save">{p.project}</Section>
+      <Section title={t('section.project')} icon="file">{p.project}</Section>
     </aside>
   );
 }

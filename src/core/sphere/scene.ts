@@ -17,6 +17,8 @@ export interface SceneUniforms {
   /** Per lens: centerX, centerY, radius (cell units), half field of view (radians). */
   lenses: readonly [readonly [number, number, number, number], readonly [number, number, number, number]];
   blend: number;
+  /** Rolling-shutter rotation vector, see {@link OrientationTrack.spin}. */
+  spin: Vec3;
   /** Plane radius reached at the right edge of the screen (perspective mode). */
   halfWidth: number;
   distortion: number;
@@ -30,9 +32,11 @@ export interface SceneInput {
   correction: Mat3;
   rig: RigCalibration;
   aspect: number;
+  /** From {@link OrientationTrack.spin}; omitted = no rolling-shutter compensation. */
+  spin?: Vec3;
 }
 
-export function sceneUniforms({ mode, view, correction, rig, aspect }: SceneInput): SceneUniforms {
+export function sceneUniforms({ mode, view, correction, rig, aspect, spin = [0, 0, 0] }: SceneInput): SceneUniforms {
   // In the unrolled view only the heading matters: pitch/roll would bend the horizon.
   const viewRotation = mode === 'equirectangular' ? fromYawPitchRoll(view.yaw, 0, 0) : fromYawPitchRoll(view.yaw, view.pitch, view.roll);
   const lens = (i: 0 | 1) => {
@@ -45,6 +49,7 @@ export function sceneUniforms({ mode, view, correction, rig, aspect }: SceneInpu
     lensFromCamera: rigMatrices(rig),
     lenses: [lens(0), lens(1)],
     blend: rig.blend,
+    spin,
     halfWidth: planeRadius((clampFov(view.fov, view.distortion) / 2) * DEG, view.distortion),
     distortion: view.distortion,
     aspect,
@@ -60,5 +65,5 @@ export function traceScene(input: SceneInput, x: number, y: number): RigSample {
     ? equirectangularRay(x, y)
     : perspectiveRay(x, y, { fov: input.view.fov, distortion: input.view.distortion, aspect: input.aspect });
   const u = sceneUniforms(input);
-  return sampleRig(apply(u.cameraFromView, viewRay), input.rig, u.lensFromCamera);
+  return sampleRig(apply(u.cameraFromView, viewRay), input.rig, u.lensFromCamera, u.spin);
 }
