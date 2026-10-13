@@ -26,6 +26,7 @@ import { keyToAction } from './logic/keyboard';
 import { formatTime, neighbourKeyframe, snapToFrame } from './logic/timelineMath';
 import { applyNudge, applyPreset } from './logic/viewControls';
 import { DONATE_URL, REPOSITORY_URL } from './links';
+import { useFileDrop } from './useFileDrop';
 import { useKeyLabels } from './useKeyLabels';
 
 const MODES: ReadonlyArray<{ mode: OutputMode; icon: IconName }> = [
@@ -125,6 +126,14 @@ export function App() {
       setOpening(false);
     }
   };
+
+  const openRef = useRef(open);
+  openRef.current = open;
+  const dropFile = useCallback((file: File) => {
+    videoEl?.pause();
+    void openRef.current(file);
+  }, [videoEl]);
+  const draggingFile = useFileDrop(dropFile, video !== undefined && !exportOpen);
 
   // Development helper: /?src=/@fs/absolute/path.MP4 opens a local file without the picker.
   useEffect(() => {
@@ -408,6 +417,7 @@ export function App() {
       </footer>
 
       {exportOpen && <ExportDialog video={video} keyframes={keyframes} currentView={viewAt(clock.get().time)} rig={project.rig} correctionAt={correctionAt} spinAt={spinAt} onClose={() => setExportOpen(false)} />}
+      {draggingFile && <div className="drop-overlay"><div><Icon name="open" size={28} /><b>{t('drop.overlay')}</b><span>{video.file.name}</span></div></div>}
       {error && <div className="toast" role="alert" onClick={() => setError(undefined)}>{error}</div>}
       {helpOpen && <HelpOverlay keys={keyLabels} onClose={() => setHelpOpen(false)} />}
     </div>

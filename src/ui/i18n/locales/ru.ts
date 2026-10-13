@@ -6,6 +6,7 @@ export const ru: Messages = {
   'drop.open': 'Открыть видео',
   'drop.opening': 'Открытие…',
   'drop.or': 'или перетащите сюда файл {file}',
+  'drop.overlay': 'Отпустите, чтобы открыть это видео вместо',
   'drop.level': 'Выравнивание',
   'drop.levelText': 'по данным гироскопа, записанным камерой',
   'drop.reframe': 'Анимированное кадрирование',

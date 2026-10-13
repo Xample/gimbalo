@@ -57,6 +57,24 @@ for (const action of actions) {
     const { writeFileSync } = await import('node:fs');
     writeFileSync(arg!, new Uint8Array(bytes));
   }
+  if (kind === 'drop') {
+    // simulates dragging a file from the Finder onto the viewer, then dropping it
+    const overlay = await page.evaluate(async (url) => {
+      const blob = await (await fetch(url)).blob();
+      const dt = new DataTransfer();
+      dt.items.add(new File([blob], url.split('/').pop()!, { type: 'video/mp4' }));
+      const target = document.querySelector('.viewer canvas')!;
+      target.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      target.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 100));
+      const shown = document.querySelector('.drop-overlay')?.textContent ?? 'no overlay';
+      target.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      return shown;
+    }, `/@fs${arg}`);
+    console.log('overlay:', overlay);
+    await page.waitForTimeout(2500);
+    console.log('after drop:', (await page.innerText('.topbar .file')), '| overlay gone:', (await page.locator('.drop-overlay').count()) === 0);
+  }
   if (kind === 'progress-export') {
     // starts an export (download path) and samples the progress bar while it runs
     await page.evaluate(() => { delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
