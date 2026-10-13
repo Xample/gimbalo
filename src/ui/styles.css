@@ -175,7 +175,7 @@ input[type=range] { width: 100%; accent-color: var(--acc); height: 14px; margin:
 .warn { color: #ffb4ab; font-weight: 500; }
 .progress { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-variant-numeric: tabular-nums; font-size: 12px; }
 .progress .bar { flex: 1; height: 6px; background: var(--panel-2); border-radius: 3px; overflow: hidden; }
-.progress .bar div { height: 100%; background: var(--acc); transition: width .2s; }
+.progress .bar div { height: 100%; width: 100%; background: var(--acc); transform-origin: left; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .help dl { margin: 0; display: grid; gap: 4px; }
 .help dl div { display: grid; grid-template-columns: 150px 1fr; gap: 10px; }

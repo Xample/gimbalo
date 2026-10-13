@@ -64,7 +64,11 @@ for (const action of actions) {
     await page.click('.dialog .actions .primary');
     const seen: string[] = [];
     const poll = setInterval(async () => {
-      const text = await page.locator('.dialog .progress span').innerText().catch(() => '—');
+      const text = await page.evaluate(() => {
+        const fill = document.querySelector('.dialog .progress .bar div') as HTMLElement | null;
+        const label = document.querySelector('.dialog .progress span')?.textContent?.split(' ')[0];
+        return fill ? `${label}→${Math.round(fill.getBoundingClientRect().width / fill.parentElement!.getBoundingClientRect().width * 100)}` : '—';
+      }).catch(() => '—');
       seen.push(text);
     }, 150);
     await pending;

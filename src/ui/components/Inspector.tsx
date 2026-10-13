@@ -96,7 +96,7 @@ function Refine({ refine, onAnalyse, onCancelAnalysis, stabilization, onStabiliz
           ? <button className="danger" onClick={onCancelAnalysis}><Icon name="clear" />{t('action.cancel')}</button>
           : <button className={refine.state === 'ready' ? '' : 'primary'} onClick={onAnalyse} title={t('refine.help')}><Icon name="wand" />{refine.state === 'none' ? t('refine.analyse') : t('refine.again')}</button>}
       </div>
-      {running && <div className="progress"><div className="bar"><div style={{ width: `${refine.progress! * 100}%` }} /></div><span>{Math.round(refine.progress! * 100)} %</span></div>}
+      {running && <div className="progress"><div className="bar"><div style={{ transform: `scaleX(${refine.progress!})` }} /></div><span>{Math.round(refine.progress! * 100)} %</span></div>}
       {!running && refine.state === 'none' && <p className="dim small">{t('refine.help')}</p>}
       {!running && refine.state === 'stale' && <p className="dim small warn-text">{t('refine.stale')}</p>}
       {!running && refine.state === 'ready' && (

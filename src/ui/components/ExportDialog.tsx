@@ -86,7 +86,7 @@ export function ExportDialog({ video, keyframes, currentView, rig, correctionAt,
       await runExport({
         file: video.file, mode: kind === 'equirectangular' ? 'equirectangular' : 'view', width, height, bitrate, start, end,
         includeAudio: audio, rig, viewAt, correctionAt, spinAt, fps: video.fps, signal: abort.current.signal,
-        onProgress: (done) => setProgress((p) => (p ? { ...p, done } : p)),
+        onProgress: throttle((done) => setProgress((p) => (p ? { ...p, done } : p)), 100),
       }, destination);
       setMessage(t('export.done', { file: fileName }));
     } catch (error) {
@@ -127,7 +127,7 @@ export function ExportDialog({ video, keyframes, currentView, rig, correctionAt,
         </p>
         {progress && (
           <div className="progress">
-            <div className="bar"><div style={{ width: `${progress.done * 100}%` }} /></div>
+            <div className="bar"><div style={{ transform: `scaleX(${progress.done})` }} /></div>
             <span>{Math.round(progress.done * 100)} %{eta !== undefined && ` · ${t('export.remaining', { time: formatTime(eta) })}`}</span>
           </div>
         )}
@@ -140,6 +140,18 @@ export function ExportDialog({ video, keyframes, currentView, rig, correctionAt,
       </div>
     </div>
   );
+}
+
+/** At most one call every `ms` (plus the final 100 %): progress fires on every frame. */
+function throttle(fn: (done: number) => void, ms: number): (done: number) => void {
+  let last = 0;
+  return (done) => {
+    const now = performance.now();
+    if (done >= 1 || now - last >= ms) {
+      last = now;
+      fn(done);
+    }
+  };
 }
 
 const KIND_ICONS: Record<Kind, IconName> = { animated: 'normal', equirectangular: 'equirect', planet: 'planet' };
