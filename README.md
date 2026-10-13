@@ -15,6 +15,8 @@ no camera at hand? Click **Try with a sample video**: a 10 s night clip
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.com/donate?business=flavien.volken%40gmail.com&currency_code=CHF&item_name=Gimbalo)
 
+<p align="center"><img src="docs/demo.gif" width="440" alt="Gyro-levelled Dubai rooftop at night, reframed with keyframes into a little planet"><br><sub>10 s of the sample clip, framed with 4 keys and exported by Gimbalo (<a href="docs/demo.mp4">MP4</a>)</sub></p>
+
 ![Gimbalo: little planet of a funfair, keyframe timeline and levelling settings](docs/screenshot.jpg)
 
 ## Why
